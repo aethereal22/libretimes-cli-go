@@ -18,6 +18,7 @@ const (
 const lectureDoc = `---
 title: Lecture 1
 type: lecture
+language: en
 import_key: courses/ivanov/analysis/01
 contributors:
   - profile: "@ivanov-ii-a1b2c3"
