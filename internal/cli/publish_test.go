@@ -65,6 +65,7 @@ func writeFile(t *testing.T, dir, name, content string) string {
 const sampleDoc = `---
 title: Integrals
 type: reference
+language: ru
 import_key: content/ru/integrals
 ---
 Body.`
@@ -204,6 +205,50 @@ func TestMissingTypeFailsBeforeAnyRequest(t *testing.T) {
 // The Python default was lt:<stem>, which collides the moment a ru/ and an en/
 // tree share a slug — and a collision silently overwrites one language with
 // the other.
+// A create has no server-side language default, so a file without one is
+// refused here, naming the fix, in a real run and a dry run alike (#2624). An
+// existing publication keeps its language, so an update does not need it.
+func TestMissingLanguageFailsACreateBeforeAnyWrite(t *testing.T) {
+	const noLanguage = "---\ntitle: Integrals\ntype: reference\nimport_key: content/ru/integrals\n---\nBody."
+	for _, dryRun := range []bool{false, true} {
+		rec := newRecorder(t, func(w http.ResponseWriter, r *http.Request) bool {
+			if strings.HasSuffix(r.URL.Path, "/by-import-key") {
+				w.WriteHeader(http.StatusNotFound)
+				return true
+			}
+			return false
+		})
+		path := writeFile(t, t.TempDir(), "doc.md", noLanguage)
+
+		result := publishOne(context.Background(), api.New(rec.server.URL, "tok", "test"), path, dryRun, nil)
+
+		if result.Action != actionFailed || !strings.Contains(result.Message, "`language`") {
+			t.Errorf("dryRun=%v: action=%q message=%q, want a failure naming `language`", dryRun, result.Action, result.Message)
+		}
+		if rec.writeSum != 0 {
+			t.Errorf("dryRun=%v: %d write(s) issued, want none", dryRun, rec.writeSum)
+		}
+	}
+}
+
+func TestMissingLanguageDoesNotBlockAnUpdate(t *testing.T) {
+	const noLanguage = "---\ntitle: Integrals\ntype: reference\nimport_key: content/ru/integrals\n---\nBody."
+	rec := newRecorder(t, func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasSuffix(r.URL.Path, "/by-import-key") {
+			w.Write([]byte(`{"id":"pub-7","import_key":"content/ru/integrals","removed":false}`))
+			return true
+		}
+		return false
+	})
+	path := writeFile(t, t.TempDir(), "doc.md", noLanguage)
+
+	result := publishOne(context.Background(), api.New(rec.server.URL, "tok", "test"), path, false, nil)
+
+	if result.Action != actionUpdate {
+		t.Fatalf("action = %q, want %q (%s)", result.Action, actionUpdate, result.Message)
+	}
+}
+
 func TestDefaultImportKeyDistinguishesSiblingTrees(t *testing.T) {
 	ru := defaultImportKey("content/ru/integrals.md")
 	en := defaultImportKey("content/en/integrals.md")

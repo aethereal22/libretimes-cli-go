@@ -292,6 +292,15 @@ func publishOne(ctx context.Context, client *api.Client, path string, dryRun boo
 		return result
 
 	default:
+		if strings.TrimSpace(meta.Language) == "" {
+			// A hosted create has no language default, so the server would
+			// answer with a bare 422. An update keeps the language it has, so
+			// only a create needs it; --dry-run reports it too.
+			result.Action = actionFailed
+			result.Code = "validation_error"
+			result.Message = "frontmatter has no `language`, which a new publication requires and has no default"
+			return result
+		}
 		result.Action = actionCreate
 		applyToCreate(&input, credits)
 		result.Contributors = credits
