@@ -264,6 +264,11 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 	if out == nil || resp.StatusCode == http.StatusNoContent || len(payload) == 0 {
 		return nil
 	}
+	// A text body (a Markdown export) is handed over as it is.
+	if text, ok := out.(*string); ok {
+		*text = string(payload)
+		return nil
+	}
 	if err := json.Unmarshal(payload, out); err != nil {
 		return &Error{CodeUpstream,
 			"The API returned a response that could not be decoded as JSON."}

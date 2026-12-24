@@ -106,6 +106,8 @@ lt work ls                                your works, published and draft
 lt work show WORK                         one work: state, languages, files
 lt work edit WORK [CHANGES.json]          change part of a work by exact replacement, one version
 lt work notes WORK                        notes, passage comments, suggested edits and errata on it
+lt notes ls [--kind --work --state --query --tag]   your own marks across every work, newest first
+lt notes export [filters] [-o FILE]       the same as one Markdown text, with a link to each passage
 lt work suggest WORK --old … --new …      suggest an edit to a work you can read
 lt work review WORK                       the open suggestions and errata on your work, with changes
 lt work accept WORK ID... -m …            apply suggestions as one version (errata: mark fixed)

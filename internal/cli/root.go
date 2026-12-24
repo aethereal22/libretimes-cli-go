@@ -166,6 +166,7 @@ func NewRootCommand() (*cobra.Command, *env) {
 		newWhoamiCommand(e),
 		newProfileCommand(e),
 		newWorkCommand(e),
+		newNotesCommand(e),
 		newCollectionCommand(e),
 		newCategoriesCommand(e),
 		newVersionCommand(e),

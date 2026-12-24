@@ -11,6 +11,10 @@ stays there, serving MCP.
 
 ### Added
 
+- `lt notes ls` and `lt notes export`: your own notes, passage comments, suggestions and
+  errata across every work, as the Library's Notes page shows them, narrowed by `--kind`,
+  `--work`, `--state`, `--visibility`, `--query` and `--tag`; `export` is the API's Markdown
+  text, to stdout or `-o FILE`. Only your own, read with your own token.
 - `lt collection create`, `add`, `rm`, `section add|rename|rm` and `delete`:
   a reading list in one command at a time, items named by DOI, ISBN, arXiv
   id, catalogue key (`book:<key>`), id or URL. `add` writes nothing if any

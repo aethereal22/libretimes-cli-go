@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -157,5 +158,70 @@ func TestAnchorOffsetsAreUTF16(t *testing.T) {
 	}
 	if a.Quote.Prefix != "𝔄 opens it; " {
 		t.Fatalf("prefix = %q", a.Quote.Prefix)
+	}
+}
+
+// The person's own marks across works: the filters reach the API as the page
+// sends them, and the export is the API's Markdown, untouched.
+func TestNotesLsAndExportUseTheNotesPageRoutes(t *testing.T) {
+	var gotList, gotExport string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/library/annotations":
+			gotList = r.URL.RawQuery
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"total":1,"items":[{"id":"n1","kind":"note","visibility":"private","body":"mine",` +
+				`"entity_id":"w1","tags":["to read"],"work":{"id":"w1","title":"A Lecture"},` +
+				`"anchor":{"target":{"field":"content"},"quote":{"exact":"teh word"}}}]}`))
+		case "/library/annotations/export":
+			gotExport = r.URL.RawQuery
+			w.Header().Set("Content-Type", "text/markdown")
+			_, _ = w.Write([]byte("# LibreTimes notes\n"))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	out, errOut, code := runLT(t, srv.URL, "notes", "ls", "--kind", "note,comment", "--state", "open",
+		"--query", "proof", "--tag", "to read", "--visibility", "private")
+	if code != ExitOK {
+		t.Fatalf("ls: exit %d: %s", code, errOut)
+	}
+	for _, want := range []string{"kind=note", "kind=comment", "state=open", "q=proof", "tag=to+read", "visibility=private"} {
+		if !strings.Contains(gotList, want) {
+			t.Errorf("query %q lacks %s", gotList, want)
+		}
+	}
+	for _, want := range []string{"n1", "#to-read", "A Lecture", `"teh word"`, "mine"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("ls output lacks %q: %s", want, out)
+		}
+	}
+
+	out, errOut, code = runLT(t, srv.URL, "notes", "export", "--tag", "proof")
+	if code != ExitOK || out != "# LibreTimes notes\n" || !strings.Contains(gotExport, "tag=proof") {
+		t.Fatalf("export: exit %d out %q query %q err %s", code, out, gotExport, errOut)
+	}
+	file := t.TempDir() + "/notes.md"
+	if _, errOut, code = runLT(t, srv.URL, "notes", "export", "-o", file); code != ExitOK {
+		t.Fatalf("export -o: exit %d: %s", code, errOut)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "# LibreTimes notes\n" {
+		t.Fatalf("file = %q", b)
+	}
+}
+
+func TestNotesRefusesAnUnknownKindStateOrVisibilityBeforeAnyCall(t *testing.T) {
+	f := newAnnotationAPI(t)
+	for _, args := range [][]string{
+		{"notes", "ls", "--kind", "essay"}, {"notes", "ls", "--state", "done"}, {"notes", "export", "--visibility", "everyone"},
+	} {
+		if _, _, code := runLT(t, f.srv.URL, args...); code != ExitBadArguments {
+			t.Errorf("%v: exit %d", args, code)
+		}
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("calls = %v", f.calls)
 	}
 }

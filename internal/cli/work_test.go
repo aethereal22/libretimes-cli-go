@@ -498,7 +498,7 @@ func TestCommandTree(t *testing.T) {
 	}
 	for _, want := range []string{
 		"work publish", "work ls", "work show", "work edit",
-		"work notes", "work suggest", "work review", "work accept", "work reject",
+		"notes ls", "notes export", "work notes", "work suggest", "work review", "work accept", "work reject",
 		"work attachments add", "work attachments ls", "work attachments rm",
 		"work translations set", "work translations ls", "work translations rm",
 		"collection publish", "collection ls", "collection show",
